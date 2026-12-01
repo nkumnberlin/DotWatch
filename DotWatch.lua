@@ -18,6 +18,8 @@
 --  * A pet miss in the same frame no longer cancels a DoT that did land.
 --  * Debug log in SavedVariables (/dw debug shows it live in chat).
 --
+-- New in 0.25.3: casts are booked on the enemy they really hit when several could be meant (same
+-- name or hidden name: target, focus, mouseover ...), see "Which enemy did the cast hit?".
 -- New in 0.24: Shadow Vulnerability (warlock, Improved Shadow Bolt): a Shadow Bolt crit starts a
 -- 12 s timer on that enemy. Experimental, off by default (Tracked spells page): the crit is guessed
 -- from a CRITICAL shadow hit on that enemy shortly after the bolt. VULN lines in the debug log.
@@ -61,7 +63,7 @@
 
 local ADDON_NAME = ...
 local L = select(2, ...).L -- 0.18: interface texts in the chosen language (Strings*.lua)
-local VERSION = "0.24"
+local VERSION = "0.25.3"
 
 local issecret = issecretvalue or function() return false end
 local db
@@ -323,6 +325,7 @@ CORE.ns = select(2, ...) -- 0.16: the addon's shared table (Locale*.lua put thei
 -- 0.23.1: chat lines from combat wait until the fight is over. Printing in a dungeon fight
 -- started Blizzard's chat-tab fade from our (tainted) code; the tab alpha is secret there,
 -- so FrameUtil.lua errored "tainted by DotWatch" (Attune and BetterForeverChat hit the same).
+CORE.lastAdd = {} -- 0.25: enemy key -> t of the last UNIT_AURA "added"
 CORE.held = {}
 function CORE.sayLater(msg)
   if not InCombatLockdown() then say(msg) return end
@@ -554,6 +557,7 @@ local function removeMob(guid, why)
   end
   lastFail[guid] = nil
   lastAura[guid] = nil
+  CORE.lastAdd[guid] = nil
 end
 
 local function addFlash(m, text, r, g, b)
@@ -1090,6 +1094,97 @@ function CORE.sightFail(key, t)
   s.failAt, s.failKey = t, key
 end
 
+---------------------------------------------------------------------------
+-- 0.25: Which enemy did the cast hit? SENT only gives a name (hidden in dungeons). When target,
+-- focus, mouseover ... are different enemies that fit it, the old rule "the target wins" booked
+-- focus and mouseover casts on the wrong enemy (DotProbe 0.8). Now the events of the SUCCEEDED
+-- frame decide. Signs of our cast: a new aura, a resist/miss, or an aura update on an enemy that
+-- already runs this DoT. The old rule's enemy keeps the cast when it shows any of them; else the one
+-- other enemy that does gets it. No or no clear answer = the old rule. PICK debug lines.
+---------------------------------------------------------------------------
+CORE.CAND = { "target", "softenemy", "mouseover", "focus", "targettarget", "pettarget", "party1target",
+  "party2target", "party3target", "party4target", "boss1", "boss2", "boss3", "boss4", "boss5" }
+CORE.PICK_WAIT = 0.04 -- s after SUCCEEDED: every event of that frame is in, our own timer not late
+
+-- living enemies the cast can have gone to: list of { key, unit, name }, one entry per enemy.
+-- `plates` = also every enemy with a nameplate (0.25.1): a cast without SENT can have gone to an
+-- enemy that is no unit of ours anymore (/targetexact X, /cast, /targetlasttarget in one macro)
+function CORE.candidates(destName, plates)
+  local hidden = issecret(destName) or destName == nil
+  local list, seen = {}, {}
+  -- hidden name: only the first 5, the units a macro or a click usually casts on. In a group every
+  -- party target would be one more enemy whose auras change at the same moment by chance.
+  for i = 1, hidden and 5 or #CORE.CAND do
+    local u = CORE.CAND[i]
+    if plain(UnitExists, u) == true and plain(UnitCanAttack, "player", u) ~= false and plain(UnitIsDead, u) ~= true
+        and (hidden or nameOf(u) == destName) then
+      local k = keyOf(u)
+      if k and not seen[k] then
+        seen[k] = true
+        list[#list + 1] = { key = k, unit = u, name = nameOf(u) }
+      end
+    end
+  end
+  for i = 1, plates and 40 or 0 do
+    local u = "nameplate" .. i
+    if plain(UnitExists, u) == true and plain(UnitCanAttack, "player", u) ~= false and plain(UnitIsDead, u) ~= true
+        and (hidden or nameOf(u) == destName) then
+      local k = keyOf(u)
+      if k and not seen[k] then
+        seen[k] = true
+        list[#list + 1] = { key = k, unit = u, name = nameOf(u) }
+      end
+    end
+  end
+  return list
+end
+
+-- the enemy that shows our cast in the frame of time t: key, reason, its candidate entry
+function CORE.pick(info, key, cands, t)
+  local function near(x) return x ~= nil and math.abs(x - t) <= SAME_FRAME end
+  local function added(k) return near(CORE.lastAdd[k]) end
+  local function failed(k) return lastFail[k] ~= nil and near(lastFail[k].t) and not near(lastAura[k]) end
+  local function refreshed(k)
+    local m = mobs[k]
+    local d = m and m.dots[info.id]
+    return d ~= nil and d.expires > t - 0.5 and near(lastAura[k])
+  end
+  local SIGNS = { { added, "aura added" }, { failed, "resist/miss" }, { refreshed, "aura updated" } }
+  for _, sg in ipairs(SIGNS) do
+    if key and sg[1](key) then return key, sg[2] end
+  end
+  for _, sg in ipairs(SIGNS) do
+    local test, why = sg[1], sg[2]
+    local hit, count = nil, 0
+    for _, c in ipairs(cands) do
+      if c.key ~= key and test(c.key) then hit, count = c, count + 1 end
+    end
+    if count == 1 then return hit.key, why, hit end
+    if count > 1 then return key, "several enemies: " .. why end
+  end
+  return key, "no sign"
+end
+
+-- start the timer of a cast that succeeded at time t; `key` = the old rule's answer
+function CORE.settle(info, key, name, t, how, cands)
+  local others = false
+  for _, c in ipairs(cands or {}) do if c.key ~= key then others = true end end
+  -- a Shadow Bolt still flies: nothing on the enemy in this frame
+  if not others or info.def.vuln then return CORE.begin(info, key, name, t, how) end
+  local function go()
+    local k, why, c = CORE.pick(info, key, cands, t)
+    if k ~= key then
+      dbg(string.format("PICK %s: [%s] %s (%s) instead of [%s]", info.name, short(k), c.unit, why, short(key)))
+    else
+      dbg(string.format("PICK %s: [%s] stays (%s)", info.name, short(k), why))
+    end
+    if not k then return end
+    local d = CORE.begin(info, k, name or (c and c.name) or nil, t, how)
+    if d and CORE.lastAdd[k] and math.abs(CORE.lastAdd[k] - t) <= SAME_FRAME then d.confirmed = true end
+  end
+  if now() - t >= CORE.PICK_WAIT then go() else C_Timer.After(CORE.PICK_WAIT, go) end
+end
+
 local function onSent(destName, castGUID, spellID)
   castGUID = str(castGUID)
   local info = spellInfo(spellID)
@@ -1098,14 +1193,17 @@ local function onSent(destName, castGUID, spellID)
   if not castGUID then dbg("IGNORE " .. info.name .. ": cast ID not readable") return end
   local guid, how = resolveDest(destName)
   if not guid then dbg("IGNORE " .. info.name .. ": " .. how) return end
+  -- 0.25.2: with a readable name also every same-named enemy with a nameplate. Not with a hidden
+  -- name: in a dungeon too many auras change at once there.
+  local cands = CORE.candidates(destName, not issecret(destName))
   local o = orphans[castGUID]
   if o then
     -- SUCCEEDED already came first: start now, with the time it actually succeeded
     orphans[castGUID] = nil
-    CORE.begin(info, guid, str(destName), o.t, "(SENT arrived late)")
+    CORE.settle(info, guid, str(destName), o.t, "(SENT arrived late)", cands)
     return
   end
-  pending[castGUID] = { info = info, guid = guid, name = str(destName) }
+  pending[castGUID] = { info = info, guid = guid, name = str(destName), cands = cands }
   dbg("SENT " .. info.name .. " -> " .. tostring(str(destName)) .. " [" .. short(guid) .. "] via " .. how)
 end
 
@@ -1151,13 +1249,13 @@ local function onSucceeded(castGUID, spellID)
   local p = pending[castGUID]
   if p then
     pending[castGUID] = nil
-    CORE.begin(p.info, p.guid, p.name, now())
+    CORE.settle(p.info, p.guid, p.name, now(), nil, p.cands)
     return
   end
   local info = spellInfo(spellID)
   if not info then return end
   -- no SENT (yet): wait a moment for a late SENT, then fall back to the current target
-  local o = { info = info, t = now() }
+  local o = { info = info, t = now(), cands = CORE.candidates(nil, true) }
   orphans[castGUID] = o
   C_Timer.After(0.15, function()
     if orphans[castGUID] ~= o then return end
@@ -1165,7 +1263,14 @@ local function onSucceeded(castGUID, spellID)
     local g = keyOf("target")
     local hostile = plain(UnitCanAttack, "player", "target")
     if g and hostile ~= false and plain(UnitIsDead, "target") ~= true then
-      CORE.begin(info, g, nameOf("target"), o.t, "(no SENT, used target)")
+      -- 0.25: unless another enemy shows the cast (its name is its own, not the target's)
+      local k, why, c = CORE.pick(info, g, o.cands, o.t)
+      if k ~= g and not info.def.vuln then
+        dbg(string.format("PICK %s: [%s] %s (%s) instead of [%s]", info.name, short(k), c.unit, why, short(g)))
+        CORE.begin(info, k, c.name, o.t, "(no SENT, used " .. c.unit .. ")")
+      else
+        CORE.begin(info, g, nameOf("target"), o.t, "(no SENT, used target)")
+      end
     else
       dbg("IGNORE " .. info.name .. " SUCCEEDED without SENT and no enemy target")
     end
@@ -1381,6 +1486,7 @@ local function onUnitAura(unit, info)
     local hasAdded = issecret(added) or (type(added) == "table" and #added > 0)
     local hasUpdated = issecret(updated) or (type(updated) == "table" and #updated > 0)
     if hasAdded or hasUpdated then lastAura[guid] = now() end
+    if hasAdded then CORE.lastAdd[guid] = now() end -- 0.25
     if m and hasUpdated then CORE.brandSignal(m, "upd") end -- 0.22
     if (hasAdded or hasUpdated) and TRACK.contagionOn() then TRACK.onAura(unit, guid, hasAdded, hasUpdated) end
     if hasAdded and next(armed) then trapHit("aura", unit) end

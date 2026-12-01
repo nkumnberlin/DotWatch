@@ -59,7 +59,7 @@ Forever uses the modern (Mainline/"Midnight") UI architecture and its addon rest
 ## 3. Proven techniques
 
 **Cast-driven DoT timers** (no aura reading)
-1. `UNIT_SPELLCAST_SENT`: take the target name → resolve the GUID via target/mouseover/focus/nameplates (target wins for same names).
+1. `UNIT_SPELLCAST_SENT`: take the target name → resolve the GUID via target/mouseover/focus/nameplates (target wins for same names, then the SUCCEEDED frame decides, see Instances, 0.25).
 2. `UNIT_SPELLCAST_SUCCEEDED`: start the timer from `GetTime()` + duration. Late SENT → use the SUCCEEDED time; no SENT within 0.15 s → current target.
 3. Duration: parse the spell tooltip ("over 18 sec", "up to 20 sec", "for 2 min"; mind non-breaking spaces), fallback table, refine with durations learned from real auras **out of combat**. Never learn CC durations (diminishing returns shorten them).
 
@@ -78,6 +78,7 @@ Forever uses the modern (Mainline/"Midnight") UI architecture and its addon rest
 - `keyOf(unit)` = GUID if readable, else `Plate-N` (from NAME_PLATE_UNIT_ADDED until REMOVED), else `Target-N` for a plate-less target.
 - 0.20.4: keys also stick to **anchor tokens** (`target`, `focus`, `pettarget`, `party1-4target`, `boss1-5`). `UnitIsUnit` compares them with plates although names/GUIDs are secret, so an enemy keeps its key across target switches, plate flicker and out-of-plate-range casts while any anchor still points at it; a returning plate inherits the key. Clear an anchor on its change event (PLAYER_TARGET_CHANGED, PLAYER_FOCUS_CHANGED, UNIT_TARGET, UNIT_PET, GROUP_ROSTER_UPDATE, INSTANCE_ENCOUNTER_ENGAGE_UNIT). Never merge two keys on a mismatch (a late change event would join two enemies). Party/pet targets get no unit events, so they don't count for "lost?".
 - Hidden SENT name: the cast went to the first hostile, living unit of target → mouseover → focus → targettarget (a healer with a friendly target casts via macro).
+- 0.25: when several enemies fit a cast (same name or hidden name: target, focus, mouseover, same-named nameplates), the SUCCEEDED frame decides (`CORE.candidates/pick/settle`): the old rule's enemy keeps it if it shows `added`, MISS/RESIST or `updated` + DoT running; else the one other enemy that does; else the old rule. `PICK` debug lines.
 - Enemy nameplates off (client default, V key) = dungeon tracking only via anchors; DotWatch says so once per session in an instance. Options › General › "Game nameplates" sets `nameplateShowEnemies` = 1 and `nameplateMaxDistance` = 60 (off by default, out of combat only, queued until PLAYER_REGEN_ENABLED, old value restored on untick if unchanged since; `CVAR` debug lines).
 - Draw the secret name with `fs:SetText(UnitName(unit))`; anchor the next element to the name's right edge (never read its width).
 
@@ -111,6 +112,9 @@ Forever uses the modern (Mainline/"Midnight") UI architecture and its addon rest
 
 ### Proven impossible or not worth it (don't re-propose without new evidence)
 - Click a list row to target/cast on that mob (tested twice in DotProbe).
+- Moving a nameplate's hit area onto a list row (DotProbe 0.9, `NamePlate:SetAllHitTestPoints`): hit testing is clamped to the plate's bounds, and `C_NamePlate.SetNamePlateSize` is capped at 512 x 256.
+- Clickable rows by name (DotProbe 0.9, `/targetexact X` + cast + `/targetlasttarget`): same-named mobs always give the same one, names are hidden in instances, macro text can't change in combat. Dropped by Nico (2026-12-01).
+- A click panel on fixed units (focus, last target, pet target; local 0.25/0.26 test builds): works technically, but not for every row. Rolled back by Nico (2026-12-01).
 - A target bar of secure buttons (only ever hits the current target; removed in 0.9).
 - An exact "HP left after DoTs" number (the kill skull was the allowed version; Nico dropped it in 0.21).
 - Tracking procs (poisons, Ignite, Deep Wounds) from casts; timers for channels.
@@ -126,7 +130,7 @@ Forever uses the modern (Mainline/"Midnight") UI architecture and its addon rest
 - Spell entries: `id` (rank-1 Forever ID), English `name` as the **saved key**, `loc` = client name, `class`, flags (`cc`, `calm`, `invuln`, `track = false`, group names like `sting`/`poly`). `rebuildDefs()` builds `DEF_BY_NAME`/`SLOT_ORDER` for the player's class only.
 - Rendering through "canvases": the live window and the options preview share `drawCanvas`/`updateCanvas`; `drawCanvas` runs in `pcall`.
 - SavedVariables `DotWatchDB`: settings, `stats[npcID]`, `immune`, `track`, `untracked`, `debug` (last 600 lines) + `debugPrev`.
-- Debug log tags: SPELLBOOK, SENT, IGNORE, START, COMBAT, KEEP, FAIL, EXPIRED, REMOVE, SYNC, LEARNED, HP, LOST?, UNTRACKED, TALENT, CONTAGION, BRAND, RANGE, SIGHT, DRAW ERROR, SETTINGS.
+- Debug log tags: SPELLBOOK, SENT, IGNORE, START, COMBAT, KEEP, FAIL, EXPIRED, REMOVE, SYNC, LEARNED, HP, LOST?, UNTRACKED, TALENT, CONTAGION, BRAND, RANGE, SIGHT, PICK, DRAW ERROR, SETTINGS.
 - Slash commands: `/dw <cmd>` (`/dp` for DotProbe); every command gets a `help` line.
 - Checks before a commit: compile every file with Lua 5.1 / LuaJIT (`loadstring` also catches the locals limit); logic can be mocked with Python + `lupa`.
 

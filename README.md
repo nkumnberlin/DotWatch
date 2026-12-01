@@ -107,7 +107,7 @@ Then start the game or type `/reload`.
 
 ## How it works
 
-- **Start**: `UNIT_SPELLCAST_SENT` gives the enemy's name. DotWatch matches it to your target, mouseover, focus or a nameplate. `UNIT_SPELLCAST_SUCCEEDED` starts the timer, with the duration taken from the spell's tooltip.
+- **Start**: `UNIT_SPELLCAST_SENT` gives the enemy's name. DotWatch matches it to your target, mouseover, focus or a nameplate. When several enemies fit (same or hidden name), the one that shows the new debuff, the refresh or the resist at that moment gets the timer (0.25.3, not released yet). `UNIT_SPELLCAST_SUCCEEDED` starts the timer, with the duration taken from the spell's tooltip.
 - **Dungeons**: names and GUIDs are secret there, but `UnitIsUnit` and nameplate tokens stay readable, so an enemy is known by its nameplate from the moment it appears until it disappears. Since 0.20.4 a key also sticks to "anchor" tokens (target, focus, pet and party targets, boss frames), so an enemy keeps its timers across target switches, plates that flicker away and casts from outside nameplate range. A cast with a hidden name goes to the first hostile unit of target, mouseover, focus, target of target. The game draws the hidden name for us.
 - **Resists**: when a DoT fails, the game sends `UNIT_COMBAT` with MISS, RESIST or IMMUNE on that enemy in the same frame as the successful cast. If no aura change arrives in that frame, the timer is cancelled.
 - **Out of combat** the real debuffs are readable, so DotWatch corrects its timers and learns the exact DoT durations (not crowd control: diminishing returns would shorten them).
