@@ -18,6 +18,7 @@
 --  * A pet miss in the same frame no longer cancels a DoT that did land.
 --  * Debug log in SavedVariables (/dw debug shows it live in chat).
 --
+-- New in 0.25.5: the "loaded" line comes 5 s after login (chat addons wiped it while loading).
 -- New in 0.25.4: an enemy out of sight is dropped 10 s after the fight (it may have died there).
 -- New in 0.25.3: casts are booked on the enemy they really hit when several could be meant (same
 -- name or hidden name: target, focus, mouseover ...), see "Which enemy did the cast hit?".
@@ -64,7 +65,7 @@
 
 local ADDON_NAME = ...
 local L = select(2, ...).L -- 0.18: interface texts in the chosen language (Strings*.lua)
-local VERSION = "0.25.4"
+local VERSION = "0.25.5"
 
 local issecret = issecretvalue or function() return false end
 local db
@@ -328,6 +329,7 @@ CORE.ns = select(2, ...) -- 0.16: the addon's shared table (Locale*.lua put thei
 -- so FrameUtil.lua errored "tainted by DotWatch" (Attune and BetterForeverChat hit the same).
 CORE.lastAdd = {} -- 0.25: enemy key -> t of the last UNIT_AURA "added"
 CORE.held = {}
+CORE.loadLines = {} -- 0.25: printed 5 s after login / reload
 function CORE.sayLater(msg)
   if not InCombatLockdown() then say(msg) return end
   CORE.held[#CORE.held + 1] = msg
@@ -3612,12 +3614,12 @@ ev:SetScript("OnEvent", function(_, event, ...)
     local lang = CORE.ns.freezeLanguage()
     if not CORE.ns.readable(lang) then
       -- in English on purpose: this client's font may not show the chosen language
-      say("Interface language " .. lang .. ". Can't read it? Type /dw lang auto, then /reload.")
+      CORE.loadLines[#CORE.loadLines + 1] = "Interface language " .. lang .. ". Can't read it? Type /dw lang auto, then /reload."
     end
     anchorText:SetText(L["DotWatch (drag me)"])
     lockBtn:SetText(L["Lock"])
     moveText:SetText(L["Move mode: drag me"])
-    say(string.format(L["%s loaded. /dw for options, /dw help for commands."], VERSION))
+    CORE.loadLines[#CORE.loadLines + 1] = string.format(L["%s loaded. /dw for options, /dw help for commands."], VERSION)
     return
   end
   if not db then return end
@@ -3720,6 +3722,12 @@ ev:SetScript("OnEvent", function(_, event, ...)
     CORE.flushHeld()
     dirty = true
   elseif event == "PLAYER_LOGIN" then
+    -- 0.25: not while loading: chat addons that bring back the old chat (BetterForeverChat)
+    -- wiped the "loaded" line. In a fight it waits until the fight is over.
+    C_Timer.After(5, function()
+      for _, line in ipairs(CORE.loadLines) do CORE.sayLater(line) end
+      wipe(CORE.loadLines)
+    end)
     scanSpellbook("login")
     registerSettings()
   else
