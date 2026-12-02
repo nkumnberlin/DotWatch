@@ -18,6 +18,7 @@
 --  * A pet miss in the same frame no longer cancels a DoT that did land.
 --  * Debug log in SavedVariables (/dw debug shows it live in chat).
 --
+-- New in 0.25.4: an enemy out of sight is dropped 10 s after the fight (it may have died there).
 -- New in 0.25.3: casts are booked on the enemy they really hit when several could be meant (same
 -- name or hidden name: target, focus, mouseover ...), see "Which enemy did the cast hit?".
 -- New in 0.24: Shadow Vulnerability (warlock, Improved Shadow Bolt): a Shadow Bolt crit starts a
@@ -63,7 +64,7 @@
 
 local ADDON_NAME = ...
 local L = select(2, ...).L -- 0.18: interface texts in the chosen language (Strings*.lua)
-local VERSION = "0.25.3"
+local VERSION = "0.25.4"
 
 local issecret = issecretvalue or function() return false end
 local db
@@ -1652,7 +1653,19 @@ local function scan()
     -- without DoTs. It goes when it dies, when the fight is over, or when it has been
     -- out of sight (no target/nameplate) for 10 s.
     if m.unit then m.lastSeen = t end
-    if next(m.dots) == nil and #m.flash == 0 then
+    -- 0.25.4: an enemy that dies out of sight (no target, plate or anchor) is never seen dying,
+    -- so a 5 min curse kept a long dead enemy in the list. Out of combat a living enemy that we
+    -- dotted would still be fighting us: no token for 10 s out of combat = gone. CC timers stay
+    -- (Sap, Freezing Trap ... can run out of combat), they are short anyway.
+    if not m.unit and next(m.dots) and InCombatLockdown() ~= true and t - (CORE.combatEnd or 0) >= 3
+        and t - (m.lastSeen or m.created) >= 10 then
+      local cc = false
+      for _, d in pairs(m.dots) do if d.info.def.cc then cc = true end end
+      if not cc then
+        removeMob(g, "out of combat and out of sight")
+      end
+    end
+    if mobs[g] and next(m.dots) == nil and #m.flash == 0 then
       local fighting = InCombatLockdown() == true
       local keep = db.keepAlive ~= false and fighting and not m.offPlate
         and (m.unit ~= nil or t - (m.lastSeen or m.created) < 10)
@@ -3688,6 +3701,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
     dirty = true
   elseif event == "PLAYER_REGEN_ENABLED" then
     LOOK.inCombat = false
+    CORE.combatEnd = now() -- 0.25.4: the game reports "combat over" for a moment during some pulls
     -- don't wipe: the out-of-combat sync checks the real debuffs instead
     if next(mobs) then dbg("COMBAT END: timers kept, checking real debuffs") end
     wipe(pending)

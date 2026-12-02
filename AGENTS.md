@@ -71,7 +71,7 @@ Forever uses the modern (Mainline/"Midnight") UI architecture and its addon rest
 
 **Liveness signals**
 - Ticks: `UNIT_COMBAT WOUND` with the DoT's school (32 shadow, 4 fire) → "lost?" if no tick for 1.5 × tick + 1 s while a unit token exists. Not source-attributed.
-- Death: `UnitIsDead` + nameplate REMOVED with dead = true.
+- Death: `UnitIsDead` + nameplate REMOVED with dead = true. An enemy that dies out of sight (no token at all) is never seen dying: 0.25.4 drops an enemy with no token for 10 s once the fight has been over for 3 s (CC timers excepted).
 - Out-of-combat sync: read real debuffs after combat to correct end times and drop gone DoTs.
 
 **Instances (hidden names/GUIDs)**
