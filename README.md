@@ -6,7 +6,7 @@ DoT and crowd-control timers per enemy for **World of Warcraft: Forever**, for e
 
 | | Version | Where |
 |---|---|---|
-| **Current release** | **v0.24** | [CurseForge: Dot and CC Watch](https://www.curseforge.com/wow/addons/dot-and-cc-watch), tag `v0.24` |
+| **Current release** | **v0.25.5** | [CurseForge: Dot and CC Watch](https://www.curseforge.com/wow/addons/dot-and-cc-watch), tag `v0.25.5` |
 | **Experimental** (off by default) | since v0.20.3 | Priest: follow Devouring Plague jumps; Warlock: Shadow Vulnerability (0.24), see [Experimental features](#experimental-features-off-by-default) |
 
 Forever hides the combat log and doesn't let addons read enemy debuffs during combat. DotWatch works around that: it builds its timers from your own casts, and it detects resists and immunes from the events the game still sends.
@@ -107,7 +107,7 @@ Then start the game or type `/reload`.
 
 ## How it works
 
-- **Start**: `UNIT_SPELLCAST_SENT` gives the enemy's name. DotWatch matches it to your target, mouseover, focus or a nameplate. When several enemies fit (same or hidden name), the one that shows the new debuff, the refresh or the resist at that moment gets the timer (0.25.3, not released yet). `UNIT_SPELLCAST_SUCCEEDED` starts the timer, with the duration taken from the spell's tooltip.
+- **Start**: `UNIT_SPELLCAST_SENT` gives the enemy's name. DotWatch matches it to your target, mouseover, focus or a nameplate. When several enemies fit (same or hidden name), the one that shows the new debuff, the refresh or the resist at that moment gets the timer (0.25.3). `UNIT_SPELLCAST_SUCCEEDED` starts the timer, with the duration taken from the spell's tooltip.
 - **Dungeons**: names and GUIDs are secret there, but `UnitIsUnit` and nameplate tokens stay readable, so an enemy is known by its nameplate from the moment it appears until it disappears. Since 0.20.4 a key also sticks to "anchor" tokens (target, focus, pet and party targets, boss frames), so an enemy keeps its timers across target switches, plates that flicker away and casts from outside nameplate range. A cast with a hidden name goes to the first hostile unit of target, mouseover, focus, target of target. The game draws the hidden name for us.
 - **Resists**: when a DoT fails, the game sends `UNIT_COMBAT` with MISS, RESIST or IMMUNE on that enemy in the same frame as the successful cast. If no aura change arrives in that frame, the timer is cancelled.
 - **Out of combat** the real debuffs are readable, so DotWatch corrects its timers and learns the exact DoT durations (not crowd control: diminishing returns would shorten them).
@@ -124,6 +124,7 @@ Then start the game or type `/reload`.
 
 - A resist is only visible while the enemy has a target or nameplate unit.
 - DoTs cast at an enemy that isn't your target, mouseover, focus or a nameplate aren't tracked.
+- An enemy that dies while no target, nameplate, focus or other frame shows it is never seen dying; it stays in the list until 10 s after the fight (0.25.4) or until its timers run out.
 - In dungeons, an enemy whose nameplate disappears and that no target, focus, party target or boss frame points at can't be recognized again; it gets a new row next time. No statistics there.
 - Freezing Trap starts on the first new debuff an enemy gets after the trap was placed; another player's debuff at that moment can set it off in DotWatch.
 - Devouring Plague jumps are a guess until the first shadow tick confirms them; another player's debuff or shadow damage at that moment can mislead it.
