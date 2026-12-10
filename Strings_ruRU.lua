@@ -359,4 +359,12 @@ ns.STRINGS.ruRU = {
   ["Move down"] = "Ниже",
   ["Default order"] = "По умолчанию",
   ["Back to the class's order."] = "Вернуть порядок класса.",
+  ["What's new"] = "Что нового",
+  ["Out of range"] = "Вне досягаемости",
+  ["Resist flash"] = "Вспышка сопротивления",
+  ["Sort the DoT rows your way: your own fixed order, or the least time left first."] = "Сортируйте строки DoT: свой порядок или сначала с наименьшим временем.",
+  ["A DoT or a whole enemy turns pale when your spell can't reach it."] = "DoT или весь враг бледнеет, когда заклинание не достаёт.",
+  ["A resisted DoT or an immune enemy makes that enemy's block flash."] = "Если враг сопротивляется DoT или невосприимчив, его блок мигает.",
+  ["/dw news - show what's new"] = "/dw news - показать, что нового",
+  ["Close the game and start it again to see what's new."] = "Закройте игру и запустите её снова, чтобы увидеть, что нового.",
 }

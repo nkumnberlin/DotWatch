@@ -65,7 +65,7 @@
 
 local ADDON_NAME = ...
 local L = select(2, ...).L -- 0.18: interface texts in the chosen language (Strings*.lua)
-local VERSION = "0.26.2"
+local VERSION = "0.27"
 
 local issecret = issecretvalue or function() return false end
 local db
@@ -3684,8 +3684,12 @@ end
 ev:SetScript("OnEvent", function(_, event, ...)
   if event == "ADDON_LOADED" then
     if ... ~= ADDON_NAME then return end
+    local fresh = DotWatchDB == nil
     DotWatchDB = DotWatchDB or {}
     db = DotWatchDB
+    -- "What's new" after an update (News.lua). Not there after a /reload right after the
+    -- update: the game only picks up new files when it starts.
+    if CORE.ns.news then CORE.ns.news.init(db, fresh) end
     db.learned = db.learned or {}
     db.immune = db.immune or {}
     db.castKnown = db.castKnown or {}
@@ -3822,6 +3826,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
     C_Timer.After(5, function()
       for _, line in ipairs(CORE.loadLines) do CORE.sayLater(line) end
       wipe(CORE.loadLines)
+      if CORE.ns.news then CORE.ns.news.auto() end
     end)
     scanSpellbook("login")
     registerSettings()
@@ -3878,6 +3883,33 @@ end
 local BACKDROP_TEMPLATE = BackdropTemplateMixin and "BackdropTemplate" or nil
 local opt -- the options frame
 local controls = {}
+
+-- 0.27: the window look (background, gold border, header), also used by "What's new" (News.lua).
+-- 0.14.1: the dark marble is see-through on its own (unit frames showed through), so a solid
+-- base goes under it. The backdrop only draws the gold border.
+function CORE.ns.dialogLook(f)
+  local base = f:CreateTexture(nil, "BACKGROUND", nil, -8)
+  base:SetColorTexture(0.04, 0.03, 0.02, 1)
+  base:SetPoint("TOPLEFT", 11, -12)
+  base:SetPoint("BOTTOMRIGHT", -12, 11)
+  local marble = f:CreateTexture(nil, "BACKGROUND", nil, -7)
+  marble:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background-Dark", "REPEAT", "REPEAT")
+  pcall(marble.SetHorizTile, marble, true)
+  pcall(marble.SetVertTile, marble, true)
+  marble:SetPoint("TOPLEFT", 11, -12)
+  marble:SetPoint("BOTTOMRIGHT", -12, 11)
+  if f.SetBackdrop then
+    f:SetBackdrop({ edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
+      insets = { left = 11, right = 12, top = 12, bottom = 11 } })
+  end
+  local header = f:CreateTexture(nil, "ARTWORK")
+  header:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
+  header:SetSize(300, 64)
+  header:SetPoint("TOP", 0, 12)
+  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+  title:SetPoint("TOP", header, "TOP", 0, -14)
+  title:SetText("DotWatch")
+end
 function LOOK.refreshControls() for _, c in ipairs(controls) do c.refresh() end end
 
 local function tryTemplate(kind, parent, template)
@@ -4991,22 +5023,7 @@ local function buildOptions()
   f:RegisterForDrag("LeftButton")
   f:SetScript("OnDragStart", f.StartMoving)
   f:SetScript("OnDragStop", f.StopMovingOrSizing)
-  -- 0.14.1: the dark marble is see-through on its own (unit frames showed through),
-  -- so a solid base goes under it. The backdrop only draws the gold border.
-  local base = f:CreateTexture(nil, "BACKGROUND", nil, -8)
-  base:SetColorTexture(0.04, 0.03, 0.02, 1)
-  base:SetPoint("TOPLEFT", 11, -12)
-  base:SetPoint("BOTTOMRIGHT", -12, 11)
-  local marble = f:CreateTexture(nil, "BACKGROUND", nil, -7)
-  marble:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Background-Dark", "REPEAT", "REPEAT")
-  pcall(marble.SetHorizTile, marble, true)
-  pcall(marble.SetVertTile, marble, true)
-  marble:SetPoint("TOPLEFT", 11, -12)
-  marble:SetPoint("BOTTOMRIGHT", -12, 11)
-  if f.SetBackdrop then
-    f:SetBackdrop({ edgeFile = "Interface\\DialogFrame\\UI-DialogBox-Border", edgeSize = 32,
-      insets = { left = 11, right = 12, top = 12, bottom = 11 } })
-  end
+  CORE.ns.dialogLook(f) -- background, gold border, header (shared with "What's new")
   -- Escape closes it. 0.9.1: no longer via UISpecialFrames (an addon entry there is
   -- tainted data that Blizzard's Escape code reads). The window catches Escape itself;
   -- SetPropagateKeyboardInput is blocked in combat, so in combat it lets every key through.
@@ -5030,14 +5047,6 @@ local function buildOptions()
       self:SetPropagateKeyboardInput(true)
     end
   end)
-
-  local header = f:CreateTexture(nil, "ARTWORK")
-  header:SetTexture("Interface\\DialogFrame\\UI-DialogBox-Header")
-  header:SetSize(300, 64)
-  header:SetPoint("TOP", 0, 12)
-  local title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  title:SetPoint("TOP", header, "TOP", 0, -14)
-  title:SetText("DotWatch")
 
   local close, templated = tryTemplate("Button", f, "UIPanelCloseButton")
   if not templated then
@@ -5529,6 +5538,9 @@ SlashCmdList.DOTWATCH = function(msg)
   elseif cmd == "chat" then
     db.chat = not db.chat
     say(db.chat and L["Resist/immune chat messages on"] or L["Resist/immune chat messages off"])
+  elseif cmd == "news" then
+    if CORE.ns.news then CORE.ns.news.show()
+    else say(L["Close the game and start it again to see what's new."]) end
   elseif cmd == "test" then
     testBars()
   elseif cmd == "clear" then
@@ -5590,6 +5602,7 @@ SlashCmdList.DOTWATCH = function(msg)
     say(L["/dw style <bars|slim|icons|table|focus> - display style"])
     say(L["/dw lock - lock/unlock the window (unlocked = drag it)"])
     say(L["/dw test - show sample timers"])
+    say(L["/dw news - show what's new"])
     say(L["/dw spells - show which DoTs were found in your spellbook"])
     say(L["/dw plates - letter on nameplates on/off"])
     say(L["/dw platedots - also show DoT icons on nameplates on/off"])

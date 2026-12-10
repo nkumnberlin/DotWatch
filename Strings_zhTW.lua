@@ -361,4 +361,12 @@ ns.STRINGS.zhTW = {
   ["Move down"] = "下移",
   ["Default order"] = "預設順序",
   ["Back to the class's order."] = "恢復職業的預設順序。",
+  ["What's new"] = "更新內容",
+  ["Out of range"] = "超出距離",
+  ["Resist flash"] = "抵抗閃爍",
+  ["Sort the DoT rows your way: your own fixed order, or the least time left first."] = "依你的方式排列持續傷害：固定的自訂順序，或剩餘時間最短的排在最前。",
+  ["A DoT or a whole enemy turns pale when your spell can't reach it."] = "法術搆不到時，該持續傷害或整個敵人會變淡。",
+  ["A resisted DoT or an immune enemy makes that enemy's block flash."] = "持續傷害被抵抗或敵人免疫時，該敵人的區塊會閃爍。",
+  ["/dw news - show what's new"] = "/dw news - 顯示更新內容",
+  ["Close the game and start it again to see what's new."] = "請關閉遊戲並重新啟動，以查看更新內容。",
 }

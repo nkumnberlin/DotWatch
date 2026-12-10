@@ -359,4 +359,12 @@ ns.STRINGS.zhCN = {
   ["Move down"] = "下移",
   ["Default order"] = "默认顺序",
   ["Back to the class's order."] = "恢复职业的默认顺序。",
+  ["What's new"] = "更新内容",
+  ["Out of range"] = "超出距离",
+  ["Resist flash"] = "抵抗闪烁",
+  ["Sort the DoT rows your way: your own fixed order, or the least time left first."] = "按你的方式排列持续伤害：固定的自定义顺序，或剩余时间最短的排在最前。",
+  ["A DoT or a whole enemy turns pale when your spell can't reach it."] = "法术够不到时，该持续伤害或整个敌人会变淡。",
+  ["A resisted DoT or an immune enemy makes that enemy's block flash."] = "持续伤害被抵抗或敌人免疫时，该敌人的区块会闪烁。",
+  ["/dw news - show what's new"] = "/dw news - 显示更新内容",
+  ["Close the game and start it again to see what's new."] = "请关闭游戏并重新启动，以查看更新内容。",
 }

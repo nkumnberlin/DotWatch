@@ -358,4 +358,12 @@ ns.STRINGS.deDE = {
   ["Move down"] = "Nach unten",
   ["Default order"] = "Standard",
   ["Back to the class's order."] = "Zurück zur Reihenfolge der Klasse.",
+  ["What's new"] = "Neuigkeiten",
+  ["Out of range"] = "Außer Reichweite",
+  ["Resist flash"] = "Widerstands-Blinken",
+  ["Sort the DoT rows your way: your own fixed order, or the least time left first."] = "Sortiere die DoT-Zeilen wie du willst: eigene feste Reihenfolge oder kürzeste Restzeit zuerst.",
+  ["A DoT or a whole enemy turns pale when your spell can't reach it."] = "Ein DoT oder ein ganzer Gegner wird blass, wenn dein Zauber nicht hinreicht.",
+  ["A resisted DoT or an immune enemy makes that enemy's block flash."] = "Bei widerstandenem DoT oder immunem Gegner blinkt der Block dieses Gegners.",
+  ["/dw news - show what's new"] = "/dw news - Neuigkeiten anzeigen",
+  ["Close the game and start it again to see what's new."] = "Beende das Spiel und starte es neu, um die Neuigkeiten zu sehen.",
 }
