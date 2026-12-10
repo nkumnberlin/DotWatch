@@ -65,7 +65,7 @@
 
 local ADDON_NAME = ...
 local L = select(2, ...).L -- 0.18: interface texts in the chosen language (Strings*.lua)
-local VERSION = "0.26"
+local VERSION = "0.26.1"
 
 local issecret = issecretvalue or function() return false end
 local db
@@ -257,6 +257,35 @@ function TRACK.on(s)
   local v = db and db.track and db.track[s.name]
   if v ~= nil then return v end
   return TRACK.default(s)
+end
+-- 0.26: row order (CurseForge request). db.slotOrder[CLASS] = the player's own order of the
+-- fixed rows (slot keys from CLASS_SLOTS); it fills SLOT_ORDER, so every style, the Table
+-- columns and the nameplate icons follow it. Defined here, above rebuildDefs: that one
+-- already runs while this file loads (0.26 first build failed to load because of it).
+function TRACK.slotList(class)
+  local base = CLASS_SLOTS[class] or {}
+  local saved = db and db.slotOrder and db.slotOrder[class]
+  local out, seen, valid = {}, {}, {}
+  for _, s in ipairs(base) do valid[s] = true end
+  if type(saved) == "table" then
+    for _, s in ipairs(saved) do
+      if valid[s] and not seen[s] then out[#out + 1] = s seen[s] = true end
+    end
+  end
+  -- a slot not in the saved list (default order, or new in an update): after the slot
+  -- that comes before it in the class order
+  for i, s in ipairs(base) do
+    if not seen[s] then
+      local pos = 1
+      for j = i - 1, 1, -1 do
+        for k, o in ipairs(out) do if o == base[j] then pos = k + 1 end end
+        if pos > 1 then break end
+      end
+      table.insert(out, pos, s)
+      seen[s] = true
+    end
+  end
+  return out
 end
 local function rebuildDefs()
   wipe(DEF_BY_NAME)
@@ -504,34 +533,8 @@ local function slotSpell(slot)
   return nil
 end
 
--- 0.26: row order (CurseForge request). db.slotOrder[CLASS] = the player's own order of the
--- fixed rows (slot keys from CLASS_SLOTS); it fills SLOT_ORDER, so every style, the Table
--- columns and the nameplate icons follow it. db.rowOrder = "time": rows sorted by time left.
-function TRACK.slotList(class)
-  local base = CLASS_SLOTS[class] or {}
-  local saved = db and db.slotOrder and db.slotOrder[class]
-  local out, seen, valid = {}, {}, {}
-  for _, s in ipairs(base) do valid[s] = true end
-  if type(saved) == "table" then
-    for _, s in ipairs(saved) do
-      if valid[s] and not seen[s] then out[#out + 1] = s seen[s] = true end
-    end
-  end
-  -- a slot not in the saved list (default order, or new in an update): after the slot
-  -- that comes before it in the class order
-  for i, s in ipairs(base) do
-    if not seen[s] then
-      local pos = 1
-      for j = i - 1, 1, -1 do
-        for k, o in ipairs(out) do if o == base[j] then pos = k + 1 end end
-        if pos > 1 then break end
-      end
-      table.insert(out, pos, s)
-      seen[s] = true
-    end
-  end
-  return out
-end
+-- 0.26: row order (CurseForge request), continued. TRACK.slotList sits above rebuildDefs.
+-- db.rowOrder = "time": rows sorted by time left.
 -- the spell that stands for a slot on the Row order page: the known one, else the first
 -- one that exists on Forever (has an ID). nil = the slot has no spell here (Unstable Affliction)
 function TRACK.slotDef(slot)
