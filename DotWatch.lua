@@ -65,7 +65,7 @@
 
 local ADDON_NAME = ...
 local L = select(2, ...).L -- 0.18: interface texts in the chosen language (Strings*.lua)
-local VERSION = "0.26.1"
+local VERSION = "0.26.2"
 
 local issecret = issecretvalue or function() return false end
 local db
@@ -572,15 +572,16 @@ function TRACK.resetOrder()
   TRACK.orderChanged()
 end
 -- sort list[from..to] by time left, soonest first. Items are rows ({ dot = d } or a
--- placeholder without dot) or dots. Placeholders count as "nothing left" and come first;
--- a tie keeps the order the items had (the fixed order). Only when db.rowOrder == "time".
--- expires is our own number (GetTime + duration), never a secret value.
+-- placeholder without dot) or dots. 0.26.2: placeholders (DoTs not on the enemy) come last
+-- (Nico: they went first in 0.26, so the own order seemed to do nothing); a tie, and the
+-- placeholders among themselves, keep the order the items had (the player's own order).
+-- Only when db.rowOrder == "time". expires is our own number, never a secret value.
 function TRACK.byTime(list, from, to)
   if db.rowOrder ~= "time" or to - from < 1 then return end
   local part = {}
   for i = from, to do
     local x = list[i]
-    local e = x.expires or (x.dot and x.dot.expires) or -1
+    local e = x.expires or (x.dot and x.dot.expires) or math.huge
     part[#part + 1] = { x = x, e = e, n = i }
   end
   table.sort(part, function(a, b)
@@ -4484,9 +4485,19 @@ function LOOK.buildOrderPage(pg, COL)
   end
   makeSection(pg, "Row order", -54, 24, COL)
   makeRadio(pg, "Fixed order", "Your order below. Rows never move.", "fixed", mode, setMode):SetPoint("TOPLEFT", 28, -78)
-  makeRadio(pg, "Time left: soonest first", "The DoT that runs out first is on top, missing ones (gray) above it. Rows move when you cast or a DoT ends.",
+  makeRadio(pg, "Time left: soonest first", "The DoT that runs out first is on top. Missing ones (gray) come last, in your order. Rows move when you cast or a DoT ends.",
     "time", mode, setMode):SetPoint("TOPLEFT", 28, -100)
-  local Y = -134
+  -- 0.26.2: the Display page's "Gray placeholders" here too (Nico: hide DoTs not applied yet);
+  -- one setting, so a click refreshes the box on the other page as well
+  local ph = makeCheck(pg, "Gray placeholders", "Show the DoTs that are not on an enemy in gray.",
+    function() return db.showPlaceholders ~= false end, function(v)
+      db.showPlaceholders = v
+      dbg("SETTINGS placeholders " .. tostring(v))
+      for _, c in ipairs(controls) do c.refresh() end
+    end)
+  ph:SetPoint("TOPLEFT", 24, -122)
+  pg:HookScript("OnShow", ph.refresh)
+  local Y = -160
   makeSection(pg, "Your order", Y, 24, COL)
   local none = pg:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
   none:SetPoint("TOPLEFT", 28, Y - 26)
