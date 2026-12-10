@@ -6,7 +6,7 @@ DoT and crowd-control timers per enemy for **World of Warcraft: Forever**, for e
 
 | | Version | Where |
 |---|---|---|
-| **Current release** | **v0.26.2** | [CurseForge: Dot and CC Watch](https://www.curseforge.com/wow/addons/dot-and-cc-watch), tag `v0.26.2` |
+| **Current release** | **v0.27** | [CurseForge: Dot and CC Watch](https://www.curseforge.com/wow/addons/dot-and-cc-watch), tag `v0.27` |
 | **Experimental** (off by default) | since v0.20.3 | Priest: follow Devouring Plague jumps; Warlock: Shadow Vulnerability (0.24), see [Experimental features](#experimental-features-off-by-default) |
 
 Forever hides the combat log and doesn't let addons read enemy debuffs during combat. DotWatch works around that: it builds its timers from your own casts, and it detects resists and immunes from the events the game still sends.
@@ -43,6 +43,7 @@ Forever hides the combat log and doesn't let addons read enemy debuffs during co
 - **Six display styles**: bars, slim bars, icons with timers, table (one column per DoT, curse and crowd-control spell), target big with others small, and (0.23) **Timeline**: one lane per DoT on a shared time axis, now on the left, the colored part running to the DoT's end, ticks to come as dots, grid lines every 5 s, a gray lane for a missing DoT. Live preview in the options.
 - **Style options** (0.23, under Display): only the options of the style you picked. Every style: time as seconds (65) or minutes (1:05), tenths under 10 s, under 3 s or never. Bars and Slim bars: bars that drain or fill, a spark at the bar's edge, every bar on its own length or on the same 15 s / 30 s scale. Timeline: how far it looks ahead (15 / 20 / 30 s).
 - **Row order** (0.26, under Display): "Fixed order" keeps the rows in place, in an order you set yourself with arrow buttons (saved per class; also the column order of the Table style). "Time left: soonest first" puts the DoT that runs out first on top; missing DoTs (gray) come last, in your order, and rows move when you cast or a DoT ends. Curses and crowd control always come after the DoTs, Demonic Brand stays first. A checkbox there hides the gray rows of DoTs that aren't on the enemy yet. The nameplate icons follow the same order.
+- **What's new** (0.27): after an update with new features a small window shows them once, each with a short text and an animation. `/dw news` opens it again.
 - **Move mode**: while the window is unlocked it has a purple background, a gold frame and a tab with a **Lock** button. Drag it into place, click Lock, and the list only shows up while timers run.
 - **Refresh warning**: DoTs pulse in their last seconds, with an optional sound (ten game sounds, from a soft click to the raid warning horn).
 - **Tick marks** on the bars, and a "lost?" mark when a DoT's ticks stop (not while the enemy is banished).
@@ -94,6 +95,7 @@ Then start the game or type `/reload`.
 | `/dw style <bars\|slim\|icons\|table\|focus>` | Change the display style |
 | `/dw lock` | Lock or unlock the window (unlocked = move mode, drag it) |
 | `/dw test` | Show sample timers, e.g. to position the window |
+| `/dw news` | Show what's new in the latest updates |
 | `/dw spells` | Show the spells found in your spellbook |
 | `/dw plates` | Letters on the nameplates of same-named enemies on/off |
 | `/dw platedots` | DoT icons on nameplates on/off |

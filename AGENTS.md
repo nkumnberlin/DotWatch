@@ -126,7 +126,7 @@ Forever uses the modern (Mainline/"Midnight") UI architecture and its addon rest
 
 - Files: `DotWatch.toc`, `DotWatch.lua` (main file, near the 200-locals limit), `Strings.lua` + `Strings_<lang>.lua` (UI text), `Locale.lua` + `Locale_<lang>.lua` (tooltip parsing), `News.lua` ("What's new" window), `.pkgmeta`, `.github/workflows/tag-release.yml`, `LICENSE`, `README.md`, `DotProbe/` (not packaged).
 - TOC load order: Strings → Locale → News.lua → DotWatch.lua.
-- "What's new" (0.27): `News.lua` holds the `NEWS` entries (newest first, each with a small animation), opens once after an update when the first entry's `ver` differs from `db.newsSeen`, and on `/dw news`. It uses the options window's look (`CORE.ns.dialogLook`). `DotWatch.lua` calls it only if `CORE.ns.news` exists: right after an update a `/reload` doesn't load a new file.
+- "What's new" (0.27): `News.lua` holds the `NEWS` entries (newest first, each with a small animation), opens once after an update when the first entry's `ver` differs from `db.newsSeen`, and on `/dw news`. It uses the options window's look (`CORE.ns.dialogLook`). `DotWatch.lua` calls it only if `CORE.ns.news` exists, so the addon still works if the file didn't load.
 - Namespaced feature tables: `CORE` (addon table `CORE.ns`, tooltip durations), `LOOK` (forward-declared, also the resist flash `LOOK.*Glow*`), `TRACK`, `SPELLS`, `CLASS_SLOTS`, `CLASS_SAMPLE`.
 - Spell entries: `id` (rank-1 Forever ID), English `name` as the **saved key**, `loc` = client name, `class`, flags (`cc`, `calm`, `invuln`, `track = false`, group names like `sting`/`poly`). `rebuildDefs()` builds `DEF_BY_NAME`/`SLOT_ORDER` for the player's class only.
 - Rendering through "canvases": the live window and the options preview share `drawCanvas`/`updateCanvas`; `drawCanvas` runs in `pcall`.
@@ -157,7 +157,7 @@ Forever uses the modern (Mainline/"Midnight") UI architecture and its addon rest
 5. CurseForge (Automatic Packaging = tagged commits) builds the zip from the tag. `-beta`/`-alpha` in the tag → beta/alpha file. `.pkgmeta` packages one `DotWatch` folder without DotProbe and the repo docs.
 6. Never zip releases by hand. Release only the newest approved version.
 7. Update README / CurseForge text when features ship. For each feature release add an entry at the top of `NEWS` in `News.lua` (texts in all four `Strings_*.lua`); bugfix releases get none, so the window stays closed.
-8. The game loads new addon files only on `/reload` or login (new files in the TOC need a restart); SavedVariables are written only on `/reload` or logout.
+8. The game loads new addon files only on `/reload` or login (a new file in the TOC was thought to need a restart, but `News.lua` loaded after a `/reload` on 2026-12-10); SavedVariables are written only on `/reload` or logout.
 9. The CurseForge app on Nico's PC can overwrite a dev install with the released version. Check the installed version after app updates.
 10. Commit identity: GitHub username + `nkumnberlin@users.noreply.github.com`, no personal email.
 
