@@ -132,7 +132,7 @@ Forever uses the modern (Mainline/"Midnight") UI architecture and its addon rest
 - SavedVariables `DotWatchDB`: settings, `stats[npcID]`, `immune`, `track`, `untracked`, `debug` (last 600 lines) + `debugPrev`.
 - Debug log tags: SPELLBOOK, SENT, IGNORE, START, COMBAT, KEEP, FAIL, EXPIRED, REMOVE, SYNC, LEARNED, HP, LOST?, UNTRACKED, TALENT, CONTAGION, BRAND, RANGE, SIGHT, PICK, DRAW ERROR, SETTINGS.
 - Slash commands: `/dw <cmd>` (`/dp` for DotProbe); every command gets a `help` line.
-- Checks before a commit: compile every file with Lua 5.1 / LuaJIT (`loadstring` also catches the locals limit); logic can be mocked with Python + `lupa`.
+- Checks before a commit: compile every file with Lua 5.1 / LuaJIT (`loadstring` also catches the locals limit); logic can be mocked with Python + `lupa`. Compiling doesn't catch load-order errors: also run the main chunks in TOC order against a stubbed WoW API (unknown globals return a stub). `rebuildDefs()` runs while `DotWatch.lua` loads, so everything it calls must be defined above it (0.26 failed to load because of this).
 
 ---
 
