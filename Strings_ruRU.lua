@@ -347,4 +347,16 @@ ns.STRINGS.ruRU = {
   ["The list has no background, only the bars (as before)."] = "У списка нет фона, только полосы (как раньше).",
   ["Own color"] = "Свой цвет",
   ["A background in your color behind the whole list. Pick the color and its opacity below."] = "Фон вашего цвета за всем списком. Цвет и непрозрачность выбираются ниже.",
+  -- 0.26: Row order page (sub-page of Display)
+  ["Row order"] = "Порядок строк",
+  ["Fixed order"] = "Постоянный порядок",
+  ["Your order below. Rows never move."] = "Ваш порядок ниже. Строки не перемещаются.",
+  ["Time left: soonest first"] = "По остатку: короткие выше",
+  ["The DoT that runs out first is on top, missing ones (gray) above it. Rows move when you cast or a DoT ends."] = "DoT, который закончится первым, стоит вверху, отсутствующие (серые) над ним. Строки перемещаются, когда вы применяете заклинание или DoT заканчивается.",
+  ["Your order"] = "Ваш порядок",
+  ["Also the column order of the Table style. Curses and crowd control always come after the DoTs."] = "Также порядок столбцов в стиле «Таблица». Проклятия и контроль всегда идут после DoT.",
+  ["Move up"] = "Выше",
+  ["Move down"] = "Ниже",
+  ["Default order"] = "По умолчанию",
+  ["Back to the class's order."] = "Вернуть порядок класса.",
 }

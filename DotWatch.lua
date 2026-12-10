@@ -65,7 +65,7 @@
 
 local ADDON_NAME = ...
 local L = select(2, ...).L -- 0.18: interface texts in the chosen language (Strings*.lua)
-local VERSION = "0.25.5"
+local VERSION = "0.26"
 
 local issecret = issecretvalue or function() return false end
 local db
@@ -286,7 +286,8 @@ local function rebuildDefs()
       end
     end
   end
-  for _, slot in ipairs(CLASS_SLOTS[myClass() or "WARLOCK"] or {}) do SLOT_ORDER[#SLOT_ORDER + 1] = slot end
+  -- 0.26: the player's own order (Row order page), else the class's
+  for _, slot in ipairs(TRACK.slotList(myClass() or "WARLOCK")) do SLOT_ORDER[#SLOT_ORDER + 1] = slot end
 end
 local function sampleSpells()
   local list = CLASS_SAMPLE[myClass() or "WARLOCK"] or CLASS_SAMPLE.WARLOCK
@@ -501,6 +502,89 @@ local function slotSpell(slot)
     if s.slot == slot and known[s.name] and TRACK.on(s) then return s, known[s.name] end
   end
   return nil
+end
+
+-- 0.26: row order (CurseForge request). db.slotOrder[CLASS] = the player's own order of the
+-- fixed rows (slot keys from CLASS_SLOTS); it fills SLOT_ORDER, so every style, the Table
+-- columns and the nameplate icons follow it. db.rowOrder = "time": rows sorted by time left.
+function TRACK.slotList(class)
+  local base = CLASS_SLOTS[class] or {}
+  local saved = db and db.slotOrder and db.slotOrder[class]
+  local out, seen, valid = {}, {}, {}
+  for _, s in ipairs(base) do valid[s] = true end
+  if type(saved) == "table" then
+    for _, s in ipairs(saved) do
+      if valid[s] and not seen[s] then out[#out + 1] = s seen[s] = true end
+    end
+  end
+  -- a slot not in the saved list (default order, or new in an update): after the slot
+  -- that comes before it in the class order
+  for i, s in ipairs(base) do
+    if not seen[s] then
+      local pos = 1
+      for j = i - 1, 1, -1 do
+        for k, o in ipairs(out) do if o == base[j] then pos = k + 1 end end
+        if pos > 1 then break end
+      end
+      table.insert(out, pos, s)
+      seen[s] = true
+    end
+  end
+  return out
+end
+-- the spell that stands for a slot on the Row order page: the known one, else the first
+-- one that exists on Forever (has an ID). nil = the slot has no spell here (Unstable Affliction)
+function TRACK.slotDef(slot)
+  local first
+  for _, s in ipairs(SPELLS) do
+    if isMine(s) and s.slot == slot and s.id then
+      if known[s.name] then return s, true end
+      first = first or s
+    end
+  end
+  return first, false
+end
+function TRACK.orderChanged()
+  rebuildDefs()
+  dirty = true
+  dbg("SETTINGS slot order " .. table.concat(SLOT_ORDER, ","))
+end
+-- move a slot one place up (-1) or down (1), past slots without a spell here
+function TRACK.moveSlot(slot, dir)
+  local class = myClass() or "WARLOCK"
+  local list = TRACK.slotList(class)
+  local i
+  for k, s in ipairs(list) do if s == slot then i = k end end
+  if not i then return end
+  local j = i + dir
+  while list[j] and not TRACK.slotDef(list[j]) do j = j + dir end
+  if not list[j] then return end
+  list[i], list[j] = list[j], list[i]
+  db.slotOrder = db.slotOrder or {}
+  db.slotOrder[class] = list
+  TRACK.orderChanged()
+end
+function TRACK.resetOrder()
+  if db.slotOrder then db.slotOrder[myClass() or "WARLOCK"] = nil end
+  TRACK.orderChanged()
+end
+-- sort list[from..to] by time left, soonest first. Items are rows ({ dot = d } or a
+-- placeholder without dot) or dots. Placeholders count as "nothing left" and come first;
+-- a tie keeps the order the items had (the fixed order). Only when db.rowOrder == "time".
+-- expires is our own number (GetTime + duration), never a secret value.
+function TRACK.byTime(list, from, to)
+  if db.rowOrder ~= "time" or to - from < 1 then return end
+  local part = {}
+  for i = from, to do
+    local x = list[i]
+    local e = x.expires or (x.dot and x.dot.expires) or -1
+    part[#part + 1] = { x = x, e = e, n = i }
+  end
+  table.sort(part, function(a, b)
+    if a.e ~= b.e then return a.e < b.e end
+    return a.n < b.n
+  end)
+  for k, p in ipairs(part) do list[from + k - 1] = p.x end
 end
 
 ---------------------------------------------------------------------------
@@ -2313,6 +2397,7 @@ local function rowsFor(m, forcePlaceholders)
   for _, d in pairs(m.dots) do
     if d.info.def.brand then rows[1] = { dot = d, slot = "x:" .. d.info.name } end
   end
+  local fixedFrom = #rows + 1
   for _, slot in ipairs(SLOT_ORDER) do
     local active
     for _, d in pairs(m.dots) do
@@ -2327,11 +2412,15 @@ local function rowsFor(m, forcePlaceholders)
       end
     end
   end
+  -- 0.26: "Time left" order: the DoT block by itself (Demonic Brand stays first)
+  TRACK.byTime(rows, fixedFrom, #rows)
   local extra = {}
   for _, d in pairs(m.dots) do
     if not d.info.slot and not d.info.def.brand then extra[#extra + 1] = d end
   end
   table.sort(extra, function(a, b) return a.start < b.start end)
+  -- curses and crowd control stay a block after the DoTs, sorted in themselves
+  TRACK.byTime(extra, 1, #extra)
   -- 0.14.1: every curse / control spell has its own key (Table style: own column)
   for _, d in ipairs(extra) do rows[#rows + 1] = { dot = d, slot = "x:" .. d.info.name } end
   return rows
@@ -2389,9 +2478,11 @@ local function plateDots(m)
     end
     if best then list[#list + 1] = best end
   end
+  TRACK.byTime(list, 1, #list) -- 0.26: same order as the rows in the window
   local extra = {}
   for _, d in pairs(m.dots) do if not d.info.slot then extra[#extra + 1] = d end end
   table.sort(extra, function(a, b) return a.start < b.start end)
+  TRACK.byTime(extra, 1, #extra)
   for _, d in ipairs(extra) do list[#list + 1] = d end
   return list
 end
@@ -4379,6 +4470,97 @@ function LOOK.buildStylePage(pg, COL)
   pg:HookScript("OnShow", pg.relayout)
 end
 
+-- 0.26 page: Row order, a sub-page of Display (CurseForge request: sort by time left, or at
+-- least an own order). Two radios, the class's fixed rows with up/down arrows (the game's
+-- scroll buttons), a Default order button. The shared preview on the right follows.
+function LOOK.buildOrderPage(pg, COL)
+  local function mode() return db.rowOrder == "time" and "time" or "fixed" end
+  local function setMode(v)
+    db.rowOrder = v
+    dbg("SETTINGS row order " .. v)
+  end
+  makeSection(pg, "Row order", -54, 24, COL)
+  makeRadio(pg, "Fixed order", "Your order below. Rows never move.", "fixed", mode, setMode):SetPoint("TOPLEFT", 28, -78)
+  makeRadio(pg, "Time left: soonest first", "The DoT that runs out first is on top, missing ones (gray) above it. Rows move when you cast or a DoT ends.",
+    "time", mode, setMode):SetPoint("TOPLEFT", 28, -100)
+  local Y = -134
+  makeSection(pg, "Your order", Y, 24, COL)
+  local none = pg:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  none:SetPoint("TOPLEFT", 28, Y - 26)
+  none:SetText(L["nothing found yet"])
+  local note = pg:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+  note:SetWidth(COL - 34)
+  note:SetJustifyH("LEFT")
+  note:SetText(L["Also the column order of the Table style. Curses and crowd control always come after the DoTs."])
+  local rows = {}
+  local function arrow(r, kind, dir)
+    local b = CreateFrame("Button", nil, r)
+    b:SetSize(24, 24)
+    local base = "Interface\\Buttons\\UI-ScrollBar-Scroll" .. kind .. "Button-"
+    b:SetNormalTexture(base .. "Up")
+    b:SetPushedTexture(base .. "Down")
+    b:SetDisabledTexture(base .. "Disabled")
+    b:SetHighlightTexture(base .. "Highlight", "ADD")
+    b:SetScript("OnClick", function()
+      TRACK.moveSlot(r.slot, dir)
+      if pg.refreshOrder then pg.refreshOrder() end
+    end)
+    tip(b, dir < 0 and "Move up" or "Move down")
+    return b
+  end
+  local function getRow(i)
+    if rows[i] then return rows[i] end
+    local r = CreateFrame("Frame", nil, pg)
+    r:SetSize(COL - 30, 24)
+    r.icon = r:CreateTexture(nil, "ARTWORK")
+    r.icon:SetSize(18, 18)
+    r.icon:SetPoint("LEFT", 2, 0)
+    r.down = arrow(r, "Down", 1)
+    r.down:SetPoint("RIGHT", r, "RIGHT", 0, 0)
+    r.up = arrow(r, "Up", -1)
+    r.up:SetPoint("RIGHT", r.down, "LEFT", -2, 0)
+    r.text = r:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    r.text:SetPoint("LEFT", r.icon, "RIGHT", 6, 0)
+    r.text:SetPoint("RIGHT", r.up, "LEFT", -4, 0)
+    r.text:SetJustifyH("LEFT")
+    r.text:SetWordWrap(false)
+    rows[i] = r
+    return r
+  end
+  pg.refreshOrder = function()
+    local shown = {}
+    for _, slot in ipairs(SLOT_ORDER) do
+      local s, learned = TRACK.slotDef(slot)
+      if s then shown[#shown + 1] = { slot = slot, s = s, learned = learned } end
+    end
+    for i, e in ipairs(shown) do
+      local r = getRow(i)
+      r.slot = e.slot
+      local id = type(known[e.s.name]) == "number" and known[e.s.name] or e.s.id
+      r.icon:SetTexture(id and iconOf(id) or 136197)
+      r.icon:SetAlpha(e.learned and 1 or 0.45)
+      r.text:SetText(LOOK.spell(e.s))
+      if e.learned then r.text:SetTextColor(1, 1, 1) else r.text:SetTextColor(0.5, 0.5, 0.5) end
+      r.up:SetEnabled(i > 1)
+      r.down:SetEnabled(i < #shown)
+      r:ClearAllPoints()
+      r:SetPoint("TOPLEFT", pg, "TOPLEFT", 26, Y - 22 - (i - 1) * 26)
+      r:Show()
+    end
+    for i = #shown + 1, #rows do rows[i]:Hide() end
+    none:SetShown(#shown == 0)
+    note:ClearAllPoints()
+    note:SetPoint("TOPLEFT", pg, "TOPLEFT", 28, Y - 30 - math.max(#shown, 1) * 26)
+  end
+  local def = makeButton(pg, "Default order", 120, function()
+    TRACK.resetOrder()
+    pg.refreshOrder()
+  end)
+  def:SetPoint("BOTTOMLEFT", 24, 6)
+  tip(def, "Default order", "Back to the class's order.")
+  pg:HookScript("OnShow", pg.refreshOrder)
+end
+
 -- 0.20 page: Tracked spells. Which of your class's spells DotWatch tracks (a default list, changed
 -- by ticking), and the Devouring Plague jumps for priests. 0.20.2: every spell of the class is
 -- listed, the ones not learned yet in gray (they can be ticked or unticked ahead of time).
@@ -4860,7 +5042,7 @@ local function buildOptions()
   -- pages on the right, chosen in the list on the left
   local NAV_W = 160
   local pages = {}
-  for i = 1, 8 do -- 0.20: page 7 = Spells; 0.23: page 8 = Bars and time
+  for i = 1, 9 do -- 0.20: page 7 = Spells; 0.23: page 8 = Bars and time; 0.26: page 9 = Row order
     local pg = CreateFrame("Frame", nil, f)
     pg:SetPoint("TOPLEFT", NAV_W, 0)
     pg:SetPoint("BOTTOMRIGHT", 0, 50)
@@ -5053,6 +5235,10 @@ local function buildOptions()
   LOOK.buildStylePage(pages[8], 232)
   makeSection(pages[8], "Preview", -54, 248)
 
+  ---------------- page 9: Row order (0.26), a sub-page of Display ----------------
+  LOOK.buildOrderPage(pages[9], 232)
+  makeSection(pages[9], "Preview", -54, 248)
+
   ---------------- navigation list on the left ----------------
   local navBg = CreateFrame("Frame", nil, f, BACKDROP_TEMPLATE)
   navBg:SetPoint("TOPLEFT", 16, -50)
@@ -5074,7 +5260,7 @@ local function buildOptions()
     end
     f.page = i
     if i == 8 then pages[8].relayout() end -- 0.23: show only the options of the chosen style
-    if i == 2 or i == 3 or i == 8 then
+    if i == 2 or i == 3 or i == 8 or i == 9 then
       -- one preview, shown on the Display, the Style options and the Look page
       box:SetParent(pages[i])
       box:ClearAllPoints()
@@ -5085,7 +5271,7 @@ local function buildOptions()
     end
   end
   -- 0.23: Style options and Fonts and colors (was "Look") sit indented under Display
-  local NAV = { { 1, "General" }, { 2, "Display" }, { 8, "Style options", sub = true }, { 3, "Fonts and colors", sub = true }, { 4, "Timers" },
+  local NAV = { { 1, "General" }, { 2, "Display" }, { 8, "Style options", sub = true }, { 9, "Row order", sub = true }, { 3, "Fonts and colors", sub = true }, { 4, "Timers" },
     { 7, "Tracked spells" }, { 5, "Enemies" }, { 6, "Statistics" } }
   for pos, entry in ipairs(NAV) do
     local i, label = entry[1], entry[2]

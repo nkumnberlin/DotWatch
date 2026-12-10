@@ -347,4 +347,16 @@ ns.STRINGS.zhCN = {
   ["The list has no background, only the bars (as before)."] = "列表没有背景，只有计时条（和以前一样）。",
   ["Own color"] = "自定义颜色",
   ["A background in your color behind the whole list. Pick the color and its opacity below."] = "在整个列表后面显示你选择颜色的背景。颜色和不透明度在下方设置。",
+  -- 0.26: Row order page (sub-page of Display)
+  ["Row order"] = "行顺序",
+  ["Fixed order"] = "固定顺序",
+  ["Your order below. Rows never move."] = "使用下方你设定的顺序。各行不会移动。",
+  ["Time left: soonest first"] = "按剩余时间：最短在前",
+  ["The DoT that runs out first is on top, missing ones (gray) above it. Rows move when you cast or a DoT ends."] = "最先结束的持续伤害排在最上面，缺少的（灰色）在它上方。施法或持续伤害结束时各行会移动。",
+  ["Your order"] = "你的顺序",
+  ["Also the column order of the Table style. Curses and crowd control always come after the DoTs."] = "也是表格样式的列顺序。诅咒和控制技能始终排在持续伤害之后。",
+  ["Move up"] = "上移",
+  ["Move down"] = "下移",
+  ["Default order"] = "默认顺序",
+  ["Back to the class's order."] = "恢复职业的默认顺序。",
 }

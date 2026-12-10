@@ -346,4 +346,16 @@ ns.STRINGS.deDE = {
   ["The list has no background, only the bars (as before)."] = "Die Liste hat keinen Hintergrund, nur die Balken (wie bisher).",
   ["Own color"] = "Eigene Farbe",
   ["A background in your color behind the whole list. Pick the color and its opacity below."] = "Ein Hintergrund in deiner Farbe hinter der ganzen Liste. Farbe und Deckkraft wählst du darunter.",
+  -- 0.26: Row order page (sub-page of Display)
+  ["Row order"] = "Reihenfolge",
+  ["Fixed order"] = "Feste Reihenfolge",
+  ["Your order below. Rows never move."] = "Deine Reihenfolge unten. Die Zeilen bleiben, wo sie sind.",
+  ["Time left: soonest first"] = "Restzeit: kürzeste zuerst",
+  ["The DoT that runs out first is on top, missing ones (gray) above it. Rows move when you cast or a DoT ends."] = "Der DoT, der zuerst ausläuft, steht oben, fehlende (grau) darüber. Die Zeilen wandern, wenn du zauberst oder ein DoT ausläuft.",
+  ["Your order"] = "Deine Reihenfolge",
+  ["Also the column order of the Table style. Curses and crowd control always come after the DoTs."] = "Gilt auch für die Spalten im Stil Tabelle. Flüche und Kontrollzauber stehen immer nach den DoTs.",
+  ["Move up"] = "Nach oben",
+  ["Move down"] = "Nach unten",
+  ["Default order"] = "Standard",
+  ["Back to the class's order."] = "Zurück zur Reihenfolge der Klasse.",
 }
